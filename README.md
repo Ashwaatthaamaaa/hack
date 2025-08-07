@@ -8,11 +8,17 @@ A sophisticated command-line music playlist management system built in C++ with 
 - **Doubly Linked List**: Efficient playlist management with O(1) insertion/deletion at ends
 - **Stack**: Playback history with undo functionality
 - **Binary Search Tree**: Song organization by rating with O(log n) search
-- **Hash Map**: Fast O(1) song lookup in the music library
+- **Hash Map**: Fast O(1) song lookup in the music library + Multiple playlist storage
+- **Queue**: Fixed-size circular buffer for memory-efficient mini-player mode
+- **Map/Dictionary**: Multiple named playlist management
 - **Merge Sort**: O(n log n) playlist sorting with multiple criteria
 
 ### Functionality
-- **Playlist Management**: Add, remove, move, sort, shuffle, and reverse songs
+- **Multi-Playlist Management**: Create, switch, delete, and manage multiple named playlists
+- **Playlist Merging**: Alternately interleave songs from two playlists for perfect mixing
+- **Mini-Player Mode**: Memory-efficient 5-song circular buffer for low-memory devices
+- **Smart Queue Management**: Automatic sliding window maintenance in mini-mode
+- **Playlist Operations**: Add, remove, move, sort, shuffle, and reverse songs
 - **Playback Control**: Play, pause, stop, next, previous with current song tracking
 - **Rating System**: Rate songs 1-5 stars with BST-based organization
 - **Search & Filter**: Search by title, artist, or keywords
@@ -41,6 +47,22 @@ make run
 PlayWise> add "Bohemian Rhapsody" "Queen" 354
 PlayWise> add "Stairway to Heaven" "Led Zeppelin" 482
 
+# Create and manage multiple playlists
+PlayWise> create_playlist rock_hits
+PlayWise> switch_playlist rock_hits
+PlayWise> add "Back in Black" "AC/DC" 255
+PlayWise> list_playlists
+
+# Merge playlists alternately  
+PlayWise> merge main rock_hits mixed_playlist
+PlayWise> switch_playlist mixed_playlist
+
+# Mini-player mode for memory efficiency
+PlayWise> mini_mode on           # Enter 5-song buffer mode
+PlayWise> play_next              # Smart queue management
+PlayWise> show mini_queue        # Monitor buffer state
+PlayWise> mini_mode off          # Exit mini mode
+
 # Play songs
 PlayWise> play 1          # Play first song
 PlayWise> next            # Play next song
@@ -59,6 +81,7 @@ PlayWise> search title "Bohemian"
 
 # Display information
 PlayWise> show playlist
+PlayWise> show playlists   # Show all playlists
 PlayWise> show ratings
 PlayWise> stats
 
@@ -92,9 +115,20 @@ PlayWise> snapshot report.json
 - `search <type> <query>` - Search songs
   - Types: `title`, `artist`, `keyword`
 
+### Playlist Management
+- `create_playlist <name>` - Create new empty playlist
+- `switch_playlist <name>` - Switch to specified playlist
+- `delete_playlist <name>` - Delete playlist (cannot delete 'main')
+- `merge <src1> <src2> <target>` - Merge two playlists alternately
+- `list_playlists` - List all available playlists
+
+### Mini-Player Mode
+- `mini_mode <on|off>` - Toggle memory-efficient 5-song buffer mode
+- `play_next` - Play next song (auto-detects mini vs normal mode)
+
 ### Display & Information
 - `show <what>` - Display information
-  - Options: `playlist`, `library`, `history`, `ratings`, `current`
+  - Options: `playlist`, `playlists`, `library`, `history`, `ratings`, `current`, `mini_queue`
 - `stats` - Show system statistics
 - `snapshot [filename] [format]` - Export system snapshot
   - Formats: `json`, `text`
@@ -113,24 +147,29 @@ PlayWise> snapshot report.json
 
 ```
 MusicPlayer (Orchestrator)
-├── PlaylistEngine (Doubly Linked List)
+├── Multiple PlaylistEngines (Map<String, PlaylistEngine>)
+│   └── PlaylistEngine (Doubly Linked List per playlist)
 ├── PlaybackHistory (Stack)
 ├── SongRatingTree (Binary Search Tree)
 ├── SongLibrary (Hash Map)
 ├── SortingModule (Merge Sort)
-└── SystemSnapshot (Analytics)
+├── SystemSnapshot (Analytics)
+└── Mini-Player Queue (Fixed-size Circular Buffer)
 ```
 
 ### Key Components
 
 1. **Song Class**: Core data model with metadata and timestamps
-2. **PlaylistEngine**: Doubly linked list for playlist operations
-3. **PlaybackHistory**: Stack for undo functionality
-4. **SongRatingTree**: BST for rating-based organization
-5. **SongLibrary**: HashMap for fast song lookup
-6. **SortingModule**: Merge sort implementation
-7. **SystemSnapshot**: Analytics and export functionality
-8. **CLIHandler**: Command-line interface with robust parsing
+2. **PlaylistEngine**: Doubly linked list for individual playlist operations
+3. **Multi-Playlist Manager**: Map-based storage for multiple named playlists
+4. **Playlist Merger**: Alternating interleave algorithm for combining playlists
+5. **Mini-Player Queue**: Fixed-size circular buffer for memory efficiency
+6. **PlaybackHistory**: Stack for undo functionality
+7. **SongRatingTree**: BST for rating-based organization
+8. **SongLibrary**: HashMap for fast song lookup
+9. **SortingModule**: Merge sort implementation
+10. **SystemSnapshot**: Analytics and export functionality
+11. **CLIHandler**: Enhanced command-line interface with new command support
 
 ## Build Options
 
@@ -160,35 +199,47 @@ Welcome to PlayWise! Type 'help' to see available commands.
 PlayWise> add "Hotel California" "Eagles" 391
 ✓ Added: "Hotel California" by Eagles (391s)
 
-PlayWise> add "Imagine" "John Lennon" 183
-✓ Added: "Imagine" by John Lennon (183s)
+PlayWise> create_playlist rock_classics
+✓ Created playlist: rock_classics
 
-PlayWise> play 1
-Now playing: [a7f3b2c8] "Hotel California" by Eagles (6:31)
-✓ Playing song at position 1
+PlayWise> switch_playlist rock_classics
+✓ Switched to playlist: rock_classics
 
-PlayWise> rate 1 5
-✓ Rated song at position 1 with 5 stars
+PlayWise> add "Back in Black" "AC/DC" 255
+✓ Added: "Back in Black" by AC/DC (255s)
+
+PlayWise> merge main rock_classics mixed_hits
+✓ Successfully merged 'main' and 'rock_classics' into 'mixed_hits'
+✓ Songs have been interleaved alternately
+
+PlayWise> switch_playlist mixed_hits
+✓ Switched to playlist: mixed_hits
 
 PlayWise> show playlist
 
-=== Current Playlist ===
-1. [a7f3b2c8] "Hotel California" by Eagles (6:31) - Rating: 5/5
-2. [b9e4d1f6] "Imagine" by John Lennon (3:03)
+=== Playlist: mixed_hits ===
+1. [a7f3b2c8] "Hotel California" by Eagles (6:31)
+2. [b9e4d1f6] "Back in Black" by AC/DC (4:15)
 Total songs: 2
-Currently selected: Song 1
 
-PlayWise> stats
-=== PlayWise System Snapshot ===
-Generated: 2024-01-10 14:30:25
+PlayWise> mini_mode on
+Entered mini-player mode. Memory-efficient 5-song buffer active.
+=== Mini-Player Queue (Next 5 Songs) ===
+1. [a7f3b2c8] "Hotel California" by Eagles (6:31)
+2. [b9e4d1f6] "Back in Black" by AC/DC (4:15)
+Total in queue: 2/5
+✓ Mini-player mode enabled
 
-=== Library Statistics ===
-Total Songs: 2
-Total Playback History: 1
+PlayWise> play_next
+Now playing: [a7f3b2c8] "Hotel California" by Eagles (6:31)
+✓ Played next song in mini-player mode
 
-=== Top 2 Longest Songs ===
-1. [a7f3b2c8] "Hotel California" by Eagles (6:31) - Rating: 5/5
-2. [b9e4d1f6] "Imagine" by John Lennon (3:03)
+PlayWise> list_playlists
+
+=== All Playlists ===
+- main [1 songs]
+- mixed_hits (current) [2 songs]
+- rock_classics [1 songs]
 
 PlayWise> exit
 Thanks for using PlayWise! Goodbye!

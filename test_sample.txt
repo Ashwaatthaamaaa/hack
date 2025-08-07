@@ -1,9 +1,57 @@
+# PlayWise Comprehensive Test Script
+# Tests all major features including new playlist management and mini-player mode
+
 help
+
+# Basic playlist operations
 add "Bohemian Rhapsody" "Queen" 354
 add "Stairway to Heaven" "Led Zeppelin" 482
+add "Hotel California" "Eagles" 391
 show playlist
 play 1
 rate 1 5
+rate 2 5
+rate 3 4
+
+# Multiple playlist management
+create_playlist rock_hits
+create_playlist classics
+
+# Switch to rock_hits and add songs
+switch_playlist rock_hits
+add "Back in Black" "AC/DC" 255
+add "Sweet Child O Mine" "Guns N Roses" 356
+
+# Switch to classics and add songs  
+switch_playlist classics
+add "Yesterday" "The Beatles" 125
+add "Bridge Over Troubled Water" "Simon & Garfunkel" 295
+
+# Display all playlists
+list_playlists
+show playlists
+
+# Test merging playlists alternately
+merge rock_hits classics merged_test
+switch_playlist merged_test
+show playlist
+
+# Test mini-player mode
+mini_mode on
+show mini_queue
+play_next
+play_next
+show mini_queue
+mini_mode off
+
+# Advanced operations
 sort duration desc
+shuffle
+search artist "Queen"
 stats
+
+# Cleanup and exit
+delete_playlist classics
+switch_playlist main
+show playlist
 exit

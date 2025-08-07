@@ -4,7 +4,12 @@
 #include <random>
 #include <chrono>
 
-MusicPlayer::MusicPlayer() : currentSongIndex(-1), isPlaying(false) {}
+MusicPlayer::MusicPlayer() : currentSongIndex(-1), isPlaying(false), 
+                             isMiniMode(false), miniModeCurrentIndex(-1) {
+    // Create default "main" playlist
+    playlists["main"] = PlaylistEngine();
+    currentPlaylistName = "main";
+}
 
 // Song management
 bool MusicPlayer::addSongToPlaylist(const std::string& title, const std::string& artist, int duration) {
@@ -17,15 +22,20 @@ bool MusicPlayer::addSongToPlaylist(const std::string& title, const std::string&
 }
 
 bool MusicPlayer::addSongToPlaylist(const Song& song) {
-    // Add to playlist
-    playlist.addSong(song);
+    PlaylistEngine* currentPlaylist = getCurrentPlaylist();
+    if (!currentPlaylist) {
+        return false;
+    }
+    
+    // Add to current playlist
+    currentPlaylist->addSong(song);
     
     // Sync to library and rating tree
     syncSongToLibrary(song);
     syncSongToRatingTree(song);
     
     // If this is the first song, set it as current
-    if (playlist.getSize() == 1) {
+    if (currentPlaylist->getSize() == 1) {
         currentSongIndex = 0;
     }
     
@@ -33,25 +43,27 @@ bool MusicPlayer::addSongToPlaylist(const Song& song) {
 }
 
 bool MusicPlayer::removeSongFromPlaylist(int index) {
-    if (!isValidIndex(index)) {
+    PlaylistEngine* currentPlaylist = getCurrentPlaylist();
+    if (!currentPlaylist || !isValidIndex(index)) {
         return false;
     }
     
     // Adjust current index if necessary
     if (index == currentSongIndex) {
         isPlaying = false;
-        if (currentSongIndex >= playlist.getSize() - 1) {
-            currentSongIndex = playlist.getSize() > 1 ? 0 : -1;
+        if (currentSongIndex >= currentPlaylist->getSize() - 1) {
+            currentSongIndex = currentPlaylist->getSize() > 1 ? 0 : -1;
         }
     } else if (index < currentSongIndex) {
         currentSongIndex--;
     }
     
-    return playlist.deleteSong(index);
+    return currentPlaylist->deleteSong(index);
 }
 
 bool MusicPlayer::moveSongInPlaylist(int fromIndex, int toIndex) {
-    if (!isValidIndex(fromIndex) || toIndex < 0 || toIndex >= playlist.getSize()) {
+    PlaylistEngine* currentPlaylist = getCurrentPlaylist();
+    if (!currentPlaylist || !isValidIndex(fromIndex) || toIndex < 0 || toIndex >= currentPlaylist->getSize()) {
         return false;
     }
     
@@ -64,16 +76,17 @@ bool MusicPlayer::moveSongInPlaylist(int fromIndex, int toIndex) {
         currentSongIndex++;
     }
     
-    return playlist.moveSong(fromIndex, toIndex);
+    return currentPlaylist->moveSong(fromIndex, toIndex);
 }
 
 // Playback control
 bool MusicPlayer::play() {
-    if (playlist.isEmpty() || currentSongIndex < 0) {
+    PlaylistEngine* currentPlaylist = getCurrentPlaylist();
+    if (!currentPlaylist || currentPlaylist->isEmpty() || currentSongIndex < 0) {
         return false;
     }
     
-    Song* currentSong = playlist.getSongAtIndex(currentSongIndex);
+    Song* currentSong = currentPlaylist->getSongAtIndex(currentSongIndex);
     if (currentSong) {
         isPlaying = true;
         addToHistory(*currentSong);
@@ -102,20 +115,22 @@ bool MusicPlayer::pause() {
 }
 
 bool MusicPlayer::next() {
-    if (playlist.isEmpty()) {
+    PlaylistEngine* currentPlaylist = getCurrentPlaylist();
+    if (!currentPlaylist || currentPlaylist->isEmpty()) {
         return false;
     }
     
-    currentSongIndex = (currentSongIndex + 1) % playlist.getSize();
+    currentSongIndex = (currentSongIndex + 1) % currentPlaylist->getSize();
     return play();
 }
 
 bool MusicPlayer::previous() {
-    if (playlist.isEmpty()) {
+    PlaylistEngine* currentPlaylist = getCurrentPlaylist();
+    if (!currentPlaylist || currentPlaylist->isEmpty()) {
         return false;
     }
     
-    currentSongIndex = (currentSongIndex - 1 + playlist.getSize()) % playlist.getSize();
+    currentSongIndex = (currentSongIndex - 1 + currentPlaylist->getSize()) % currentPlaylist->getSize();
     return play();
 }
 
@@ -127,30 +142,33 @@ bool MusicPlayer::stop() {
 }
 
 Song* MusicPlayer::getCurrentSong() {
-    if (currentSongIndex >= 0 && currentSongIndex < playlist.getSize()) {
-        return playlist.getSongAtIndex(currentSongIndex);
+    PlaylistEngine* currentPlaylist = getCurrentPlaylist();
+    if (currentPlaylist && currentSongIndex >= 0 && currentSongIndex < currentPlaylist->getSize()) {
+        return currentPlaylist->getSongAtIndex(currentSongIndex);
     }
     return nullptr;
 }
 
 // Playlist operations
 void MusicPlayer::reversePlaylist() {
-    if (playlist.getSize() > 1) {
+    PlaylistEngine* currentPlaylist = getCurrentPlaylist();
+    if (currentPlaylist && currentPlaylist->getSize() > 1) {
         // Adjust current index for reversed playlist
         if (currentSongIndex >= 0) {
-            currentSongIndex = playlist.getSize() - 1 - currentSongIndex;
+            currentSongIndex = currentPlaylist->getSize() - 1 - currentSongIndex;
         }
-        playlist.reversePlaylist();
+        currentPlaylist->reversePlaylist();
     }
 }
 
 void MusicPlayer::sortPlaylist(const std::string& criteria, const std::string& order) {
-    if (playlist.isEmpty()) {
+    PlaylistEngine* currentPlaylist = getCurrentPlaylist();
+    if (!currentPlaylist || currentPlaylist->isEmpty()) {
         return;
     }
     
     // Convert playlist to vector
-    std::vector<Song> songs = playlist.toVector();
+    std::vector<Song> songs = currentPlaylist->toVector();
     
     // Determine sort order
     SortingModule::SortOrder sortOrder = (order == "desc" || order == "descending") ? 
@@ -161,7 +179,7 @@ void MusicPlayer::sortPlaylist(const std::string& criteria, const std::string& o
     
     // Rebuild playlist
     Song* currentSong = getCurrentSong();
-    playlist.fromVector(songs);
+    currentPlaylist->fromVector(songs);
     
     // Find new index of currently playing song
     if (currentSong) {
@@ -175,11 +193,12 @@ void MusicPlayer::sortPlaylist(const std::string& criteria, const std::string& o
 }
 
 void MusicPlayer::shufflePlaylist() {
-    if (playlist.getSize() <= 1) {
+    PlaylistEngine* currentPlaylist = getCurrentPlaylist();
+    if (!currentPlaylist || currentPlaylist->getSize() <= 1) {
         return;
     }
     
-    std::vector<Song> songs = playlist.toVector();
+    std::vector<Song> songs = currentPlaylist->toVector();
     
     // Use random device and mt19937 for better randomness
     std::random_device rd;
@@ -188,7 +207,7 @@ void MusicPlayer::shufflePlaylist() {
     
     // Rebuild playlist
     Song* currentSong = getCurrentSong();
-    playlist.fromVector(songs);
+    currentPlaylist->fromVector(songs);
     
     // Find new index of currently playing song
     if (currentSong) {
@@ -202,18 +221,22 @@ void MusicPlayer::shufflePlaylist() {
 }
 
 void MusicPlayer::clearPlaylist() {
-    playlist.clear();
+    PlaylistEngine* currentPlaylist = getCurrentPlaylist();
+    if (currentPlaylist) {
+        currentPlaylist->clear();
+    }
     currentSongIndex = -1;
     isPlaying = false;
 }
 
 // Rating system
 bool MusicPlayer::rateSong(int playlistIndex, int rating) {
-    if (!isValidIndex(playlistIndex) || rating < 0 || rating > 5) {
+    PlaylistEngine* currentPlaylist = getCurrentPlaylist();
+    if (!currentPlaylist || !isValidIndex(playlistIndex) || rating < 0 || rating > 5) {
         return false;
     }
     
-    Song* song = playlist.getSongAtIndex(playlistIndex);
+    Song* song = currentPlaylist->getSongAtIndex(playlistIndex);
     if (song) {
         // Remove from old rating if it had one
         if (song->getRating() > 0) {
@@ -297,9 +320,15 @@ void MusicPlayer::clearHistory() {
 // Display operations
 void MusicPlayer::displayPlaylist() {
     std::cout << "\n";
-    playlist.display();
-    if (currentSongIndex >= 0) {
-        std::cout << "Currently selected: Song " << (currentSongIndex + 1) << "\n";
+    std::cout << "=== Playlist: " << currentPlaylistName << " ===\n";
+    PlaylistEngine* currentPlaylist = getCurrentPlaylist();
+    if (currentPlaylist) {
+        currentPlaylist->display();
+        if (currentSongIndex >= 0) {
+            std::cout << "Currently selected: Song " << (currentSongIndex + 1) << "\n";
+        }
+    } else {
+        std::cout << "No current playlist selected.\n";
     }
     std::cout << "\n";
 }
@@ -363,11 +392,255 @@ void MusicPlayer::syncSongToRatingTree(const Song& song) {
 }
 
 bool MusicPlayer::isValidIndex(int index) {
-    return index >= 0 && index < playlist.getSize();
+    PlaylistEngine* currentPlaylist = getCurrentPlaylist();
+    return currentPlaylist && index >= 0 && index < currentPlaylist->getSize();
+}
+
+int MusicPlayer::getPlaylistSize() const {
+    const PlaylistEngine* currentPlaylist = getCurrentPlaylist();
+    return currentPlaylist ? currentPlaylist->getSize() : 0;
 }
 
 std::string MusicPlayer::orderStringToEnum(const std::string& order) {
     std::string lowerOrder = order;
     std::transform(lowerOrder.begin(), lowerOrder.end(), lowerOrder.begin(), ::tolower);
     return lowerOrder;
+}
+
+// Multiple playlists helper methods
+PlaylistEngine* MusicPlayer::getCurrentPlaylist() {
+    auto it = playlists.find(currentPlaylistName);
+    return (it != playlists.end()) ? &(it->second) : nullptr;
+}
+
+const PlaylistEngine* MusicPlayer::getCurrentPlaylist() const {
+    auto it = playlists.find(currentPlaylistName);
+    return (it != playlists.end()) ? &(it->second) : nullptr;
+}
+
+// Multiple playlists management
+bool MusicPlayer::createPlaylist(const std::string& playlistName) {
+    if (playlistName.empty() || playlists.find(playlistName) != playlists.end()) {
+        return false; // Empty name or already exists
+    }
+    
+    playlists[playlistName] = PlaylistEngine();
+    return true;
+}
+
+bool MusicPlayer::switchToPlaylist(const std::string& playlistName) {
+    if (playlists.find(playlistName) == playlists.end()) {
+        return false; // Playlist doesn't exist
+    }
+    
+    currentPlaylistName = playlistName;
+    currentSongIndex = -1;
+    isPlaying = false;
+    return true;
+}
+
+bool MusicPlayer::deletePlaylist(const std::string& playlistName) {
+    if (playlistName == "main" || playlists.find(playlistName) == playlists.end()) {
+        return false; // Can't delete main playlist or playlist doesn't exist
+    }
+    
+    // If deleting current playlist, switch to main
+    if (currentPlaylistName == playlistName) {
+        switchToPlaylist("main");
+    }
+    
+    playlists.erase(playlistName);
+    return true;
+}
+
+bool MusicPlayer::mergePlaylistsAlternate(const std::string& sourcePlaylist1, 
+                                         const std::string& sourcePlaylist2, 
+                                         const std::string& newPlaylistName) {
+    // Check if source playlists exist
+    auto it1 = playlists.find(sourcePlaylist1);
+    auto it2 = playlists.find(sourcePlaylist2);
+    
+    if (it1 == playlists.end() || it2 == playlists.end()) {
+        return false; // One or both source playlists don't exist
+    }
+    
+    // Check if new playlist already exists
+    if (playlists.find(newPlaylistName) != playlists.end()) {
+        return false; // Target playlist already exists
+    }
+    
+    // Create new playlist
+    playlists[newPlaylistName] = PlaylistEngine();
+    PlaylistEngine& newPlaylist = playlists[newPlaylistName];
+    
+    // Get head nodes of both source playlists
+    auto node1 = it1->second.getHead();
+    auto node2 = it2->second.getHead();
+    
+    // Interleave songs alternately
+    bool useFirst = true;
+    while (node1 || node2) {
+        if (useFirst && node1) {
+            newPlaylist.addSong(node1->song);
+            node1 = node1->next;
+        } else if (!useFirst && node2) {
+            newPlaylist.addSong(node2->song);
+            node2 = node2->next;
+        } else if (node1) {
+            // If we wanted to use second but it's exhausted, use first
+            newPlaylist.addSong(node1->song);
+            node1 = node1->next;
+        } else if (node2) {
+            // If we wanted to use first but it's exhausted, use second
+            newPlaylist.addSong(node2->song);
+            node2 = node2->next;
+        }
+        useFirst = !useFirst; // Alternate between playlists
+    }
+    
+    return true;
+}
+
+std::vector<std::string> MusicPlayer::getPlaylistNames() const {
+    std::vector<std::string> names;
+    for (const auto& pair : playlists) {
+        names.push_back(pair.first);
+    }
+    return names;
+}
+
+void MusicPlayer::displayAllPlaylists() const {
+    std::cout << "\n=== All Playlists ===\n";
+    for (const auto& pair : playlists) {
+        std::cout << "- " << pair.first;
+        if (pair.first == currentPlaylistName) {
+            std::cout << " (current)";
+        }
+        std::cout << " [" << pair.second.getSize() << " songs]\n";
+    }
+    std::cout << "\n";
+}
+
+// Mini-player mode functions
+bool MusicPlayer::enterMiniMode() {
+    if (isMiniMode) {
+        return false; // Already in mini mode
+    }
+    
+    PlaylistEngine* currentPlaylist = getCurrentPlaylist();
+    if (!currentPlaylist || currentPlaylist->isEmpty()) {
+        return false; // No playlist or empty playlist
+    }
+    
+    isMiniMode = true;
+    miniModeCurrentIndex = 0;
+    
+    // Clear queue and populate with first 5 songs
+    while (!miniPlayerQueue.empty()) {
+        miniPlayerQueue.pop();
+    }
+    
+    populateMiniQueue();
+    std::cout << "Entered mini-player mode. Memory-efficient 5-song buffer active.\n";
+    displayMiniPlayerQueue();
+    return true;
+}
+
+bool MusicPlayer::exitMiniMode() {
+    if (!isMiniMode) {
+        return false; // Not in mini mode
+    }
+    
+    isMiniMode = false;
+    miniModeCurrentIndex = -1;
+    
+    // Clear the mini queue
+    while (!miniPlayerQueue.empty()) {
+        miniPlayerQueue.pop();
+    }
+    
+    std::cout << "Exited mini-player mode. Full playlist mode restored.\n";
+    return true;
+}
+
+bool MusicPlayer::playNextInMiniMode() {
+    if (!isMiniMode || miniPlayerQueue.empty()) {
+        return false;
+    }
+    
+    // Dequeue the front song (simulate playing it)
+    Song playedSong = dequeueSongFromMini();
+    
+    // Add to history
+    addToHistory(playedSong);
+    std::cout << "Now playing: " << playedSong.toString() << "\n";
+    
+    // Enqueue next song from playlist to maintain 5-song buffer
+    PlaylistEngine* currentPlaylist = getCurrentPlaylist();
+    if (currentPlaylist && miniModeCurrentIndex < currentPlaylist->getSize()) {
+        Song* nextSong = currentPlaylist->getSongAtIndex(miniModeCurrentIndex);
+        if (nextSong) {
+            enqueueSongToMini(*nextSong);
+            miniModeCurrentIndex++;
+        }
+    }
+    
+    // Display updated queue
+    std::cout << "\nUpdated mini-player queue:\n";
+    displayMiniPlayerQueue();
+    
+    return true;
+}
+
+void MusicPlayer::displayMiniPlayerQueue() const {
+    if (!isMiniMode) {
+        std::cout << "Not in mini-player mode.\n";
+        return;
+    }
+    
+    std::cout << "=== Mini-Player Queue (Next 5 Songs) ===\n";
+    if (miniPlayerQueue.empty()) {
+        std::cout << "Queue is empty.\n";
+        return;
+    }
+    
+    // Display queue contents (we need to copy to display without destroying)
+    std::queue<Song> tempQueue = miniPlayerQueue;
+    int index = 1;
+    while (!tempQueue.empty()) {
+        std::cout << index << ". " << tempQueue.front().toString() << "\n";
+        tempQueue.pop();
+        index++;
+    }
+    std::cout << "Total in queue: " << miniPlayerQueue.size() << "/5\n\n";
+}
+
+// Mini-player helper methods
+void MusicPlayer::populateMiniQueue() {
+    PlaylistEngine* currentPlaylist = getCurrentPlaylist();
+    if (!currentPlaylist) return;
+    
+    // Fill queue with up to 5 songs starting from miniModeCurrentIndex
+    for (size_t i = 0; i < MINI_QUEUE_SIZE && miniModeCurrentIndex < currentPlaylist->getSize(); i++) {
+        Song* song = currentPlaylist->getSongAtIndex(miniModeCurrentIndex);
+        if (song) {
+            enqueueSongToMini(*song);
+            miniModeCurrentIndex++;
+        }
+    }
+}
+
+void MusicPlayer::enqueueSongToMini(const Song& song) {
+    if (miniPlayerQueue.size() < MINI_QUEUE_SIZE) {
+        miniPlayerQueue.push(song);
+    }
+}
+
+Song MusicPlayer::dequeueSongFromMini() {
+    if (!miniPlayerQueue.empty()) {
+        Song song = miniPlayerQueue.front();
+        miniPlayerQueue.pop();
+        return song;
+    }
+    return Song(); // Return default song if queue is empty
 }

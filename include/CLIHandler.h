@@ -53,6 +53,17 @@ private:
     void handleHelp();
     void handleExit();
     
+    // New playlist management commands
+    void handleCreatePlaylist(const std::vector<std::string>& args);
+    void handleSwitchPlaylist(const std::vector<std::string>& args);
+    void handleDeletePlaylist(const std::vector<std::string>& args);
+    void handleMerge(const std::vector<std::string>& args);
+    void handleListPlaylists();
+    
+    // New mini-player mode commands
+    void handleMiniMode(const std::vector<std::string>& args);
+    void handlePlayNext();
+    
     // Utility methods
     bool isInteger(const std::string& str);
     int parseInteger(const std::string& str);

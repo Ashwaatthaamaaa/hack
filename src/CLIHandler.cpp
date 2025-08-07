@@ -73,6 +73,25 @@ bool CLIHandler::processCommand(const std::string& input) {
         handleHelp();
     } else if (command == "exit" || command == "quit" || command == "q") {
         handleExit();
+    } else if (command == "create_playlist" || command == "create") {
+        handleCreatePlaylist(args);
+    } else if (command == "switch_playlist" || command == "switch") {
+        handleSwitchPlaylist(args);
+    } else if (command == "delete_playlist" || command == "delete") {
+        handleDeletePlaylist(args);
+    } else if (command == "merge") {
+        handleMerge(args);
+    } else if (command == "list_playlists" || command == "list") {
+        handleListPlaylists();
+    } else if (command == "mini_mode" || command == "mini") {
+        handleMiniMode(args);
+    } else if (command == "play_next") {
+        // Check if we're in mini mode for this command
+        if (musicPlayer.isMiniPlayerMode()) {
+            handlePlayNext();
+        } else {
+            handleNext(); // Normal next behavior
+        }
     } else {
         printError("Unknown command: " + command + ". Type 'help' for available commands.");
         return false;
@@ -106,9 +125,20 @@ void CLIHandler::displayHelp() {
     std::cout << "  search <type> <query>             - Search (title/artist/keyword)\n\n";
     
     std::cout << "Display & Info:\n";
-    std::cout << "  show <what>                       - Show playlist/library/history/ratings/current\n";
+    std::cout << "  show <what>                       - Show playlist/playlists/library/history/ratings/current/mini_queue\n";
     std::cout << "  stats                             - Display system statistics\n";
     std::cout << "  snapshot [filename] [format]      - Export system snapshot\n\n";
+    
+    std::cout << "Playlist Management:\n";
+    std::cout << "  create_playlist <name>            - Create new playlist\n";
+    std::cout << "  switch_playlist <name>            - Switch to playlist\n";
+    std::cout << "  delete_playlist <name>            - Delete playlist (except main)\n";
+    std::cout << "  merge <src1> <src2> <target>      - Merge two playlists alternately\n";
+    std::cout << "  list_playlists                    - List all playlists\n\n";
+    
+    std::cout << "Mini-Player Mode:\n";
+    std::cout << "  mini_mode <on|off>                - Toggle memory-efficient 5-song buffer\n";
+    std::cout << "  play_next                         - Play next in mini mode (auto-detects mode)\n\n";
     
     std::cout << "History & Management:\n";
     std::cout << "  undo                              - Undo last play\n";
@@ -120,11 +150,14 @@ void CLIHandler::displayHelp() {
     
     std::cout << "Examples:\n";
     std::cout << "  add \"Stairway to Heaven\" \"Led Zeppelin\" 482\n";
-    std::cout << "  play 1\n";
+    std::cout << "  create_playlist rock_hits\n";
+    std::cout << "  switch_playlist rock_hits\n";
+    std::cout << "  merge main rock_hits mixed_playlist\n";
+    std::cout << "  mini_mode on\n";
+    std::cout << "  play_next\n";
     std::cout << "  rate 0 5\n";
     std::cout << "  sort duration desc\n";
-    std::cout << "  search artist \"Beatles\"\n";
-    std::cout << "  snapshot playlist.json json\n\n";
+    std::cout << "  search artist \"Beatles\"\n\n";
 }
 
 void CLIHandler::displayWelcome() {
@@ -433,7 +466,7 @@ void CLIHandler::handleClear(const std::vector<std::string>& args) {
 void CLIHandler::handleShow(const std::vector<std::string>& args) {
     if (args.size() != 2) {
         printError("Usage: show <what>");
-        printError("Options: playlist, library, history, ratings, current");
+        printError("Options: playlist, playlists, library, history, ratings, current, mini_queue");
         return;
     }
     
@@ -441,6 +474,8 @@ void CLIHandler::handleShow(const std::vector<std::string>& args) {
     
     if (what == "playlist") {
         musicPlayer.displayPlaylist();
+    } else if (what == "playlists") {
+        musicPlayer.displayAllPlaylists();
     } else if (what == "library") {
         musicPlayer.displayLibrary();
     } else if (what == "history") {
@@ -449,8 +484,10 @@ void CLIHandler::handleShow(const std::vector<std::string>& args) {
         musicPlayer.displayRatings();
     } else if (what == "current") {
         musicPlayer.displayCurrentSong();
+    } else if (what == "mini_queue") {
+        musicPlayer.displayMiniPlayerQueue();
     } else {
-        printError("Invalid option. Use: playlist, library, history, ratings, or current");
+        printError("Invalid option. Use: playlist, playlists, library, history, ratings, current, or mini_queue");
     }
 }
 
@@ -549,4 +586,114 @@ std::string CLIHandler::extractQuotedString(const std::string& input, size_t& po
     }
     
     return result;
+}
+
+// New playlist management command handlers
+void CLIHandler::handleCreatePlaylist(const std::vector<std::string>& args) {
+    if (args.size() != 2) {
+        printError("Usage: create_playlist <name>");
+        printError("Example: create_playlist rock_favorites");
+        return;
+    }
+    
+    std::string playlistName = args[1];
+    if (musicPlayer.createPlaylist(playlistName)) {
+        printSuccess("Created playlist: " + playlistName);
+    } else {
+        printError("Failed to create playlist. It may already exist or have an invalid name.");
+    }
+}
+
+void CLIHandler::handleSwitchPlaylist(const std::vector<std::string>& args) {
+    if (args.size() != 2) {
+        printError("Usage: switch_playlist <name>");
+        printError("Example: switch_playlist rock_favorites");
+        return;
+    }
+    
+    std::string playlistName = args[1];
+    if (musicPlayer.switchToPlaylist(playlistName)) {
+        printSuccess("Switched to playlist: " + playlistName);
+    } else {
+        printError("Failed to switch playlist. It may not exist.");
+    }
+}
+
+void CLIHandler::handleDeletePlaylist(const std::vector<std::string>& args) {
+    if (args.size() != 2) {
+        printError("Usage: delete_playlist <name>");
+        printError("Example: delete_playlist old_favorites");
+        printError("Note: Cannot delete the 'main' playlist");
+        return;
+    }
+    
+    std::string playlistName = args[1];
+    if (playlistName == "main") {
+        printError("Cannot delete the 'main' playlist.");
+        return;
+    }
+    
+    if (musicPlayer.deletePlaylist(playlistName)) {
+        printSuccess("Deleted playlist: " + playlistName);
+    } else {
+        printError("Failed to delete playlist. It may not exist or be the main playlist.");
+    }
+}
+
+void CLIHandler::handleMerge(const std::vector<std::string>& args) {
+    if (args.size() != 4) {
+        printError("Usage: merge <source_playlist_1> <source_playlist_2> <new_playlist_name>");
+        printError("Example: merge rock_hits pop_favorites mixed_playlist");
+        return;
+    }
+    
+    std::string source1 = args[1];
+    std::string source2 = args[2];
+    std::string target = args[3];
+    
+    if (musicPlayer.mergePlaylistsAlternate(source1, source2, target)) {
+        printSuccess("Successfully merged '" + source1 + "' and '" + source2 + "' into '" + target + "'");
+        printSuccess("Songs have been interleaved alternately");
+    } else {
+        printError("Failed to merge playlists. Check that source playlists exist and target doesn't exist.");
+    }
+}
+
+void CLIHandler::handleListPlaylists() {
+    musicPlayer.displayAllPlaylists();
+}
+
+// New mini-player mode command handlers
+void CLIHandler::handleMiniMode(const std::vector<std::string>& args) {
+    if (args.size() != 2) {
+        printError("Usage: mini_mode <on|off>");
+        printError("Example: mini_mode on");
+        return;
+    }
+    
+    std::string mode = toLowerCase(args[1]);
+    
+    if (mode == "on") {
+        if (musicPlayer.enterMiniMode()) {
+            printSuccess("Mini-player mode enabled");
+        } else {
+            printError("Failed to enter mini-player mode. Ensure current playlist has songs.");
+        }
+    } else if (mode == "off") {
+        if (musicPlayer.exitMiniMode()) {
+            printSuccess("Mini-player mode disabled");
+        } else {
+            printError("Not currently in mini-player mode.");
+        }
+    } else {
+        printError("Invalid option. Use 'on' or 'off'");
+    }
+}
+
+void CLIHandler::handlePlayNext() {
+    if (musicPlayer.playNextInMiniMode()) {
+        printSuccess("Played next song in mini-player mode");
+    } else {
+        printError("Failed to play next song. Ensure you're in mini-player mode with songs available.");
+    }
 }

@@ -10,15 +10,27 @@
 #include "SystemSnapshot.h"
 #include <string>
 #include <vector>
+#include <map>
+#include <queue>
 
 class MusicPlayer {
 private:
-    PlaylistEngine playlist;
+    // Multiple playlists support
+    std::map<std::string, PlaylistEngine> playlists;
+    std::string currentPlaylistName;
+    
+    // Original components
     PlaybackHistory history;
     SongRatingTree ratingTree;
     SongLibrary library;
     int currentSongIndex;
     bool isPlaying;
+    
+    // Mini-player mode components
+    std::queue<Song> miniPlayerQueue;
+    bool isMiniMode;
+    static const size_t MINI_QUEUE_SIZE = 5;
+    int miniModeCurrentIndex; // Tracks position in main playlist for mini mode
 
 public:
     // Constructor
@@ -78,9 +90,27 @@ public:
     // Status getters
     bool getIsPlaying() const { return isPlaying; }
     int getCurrentIndex() const { return currentSongIndex; }
-    int getPlaylistSize() const { return playlist.getSize(); }
+    int getPlaylistSize() const;
     int getLibrarySize() const { return library.getSize(); }
     int getHistorySize() const { return history.getSize(); }
+    
+    // Multiple playlists management
+    bool createPlaylist(const std::string& playlistName);
+    bool switchToPlaylist(const std::string& playlistName);
+    bool deletePlaylist(const std::string& playlistName);
+    bool mergePlaylistsAlternate(const std::string& sourcePlaylist1, 
+                                const std::string& sourcePlaylist2, 
+                                const std::string& newPlaylistName);
+    std::vector<std::string> getPlaylistNames() const;
+    std::string getCurrentPlaylistName() const { return currentPlaylistName; }
+    void displayAllPlaylists() const;
+    
+    // Mini-player mode functions
+    bool enterMiniMode();
+    bool exitMiniMode();
+    bool isMiniPlayerMode() const { return isMiniMode; }
+    bool playNextInMiniMode();
+    void displayMiniPlayerQueue() const;
 
 private:
     // Helper methods
@@ -89,6 +119,15 @@ private:
     void syncSongToRatingTree(const Song& song);
     bool isValidIndex(int index);
     std::string orderStringToEnum(const std::string& order);
+    
+    // Multiple playlists helper methods
+    PlaylistEngine* getCurrentPlaylist();
+    const PlaylistEngine* getCurrentPlaylist() const;
+    
+    // Mini-player mode helper methods
+    void populateMiniQueue();
+    void enqueueSongToMini(const Song& song);
+    Song dequeueSongFromMini();
 };
 
 #endif // MUSICPLAYER_H
