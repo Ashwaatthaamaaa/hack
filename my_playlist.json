@@ -1,0 +1,42 @@
+{
+  "timestamp": "2025-08-07 12:03:22",
+  "totalSongs": 4,
+  "totalPlaybackHistory": 1,
+  "topLongestSongs": [
+    {
+      "title": "Stairway to Heaven",
+      "artist": "Led Zeppelin",
+      "duration": 482,
+      "durationFormatted": "8:02"
+    },
+    {
+      "title": "Hotel California",
+      "artist": "Eagles",
+      "duration": 391,
+      "durationFormatted": "6:31"
+    },
+    {
+      "title": "Bohemian Rhapsody",
+      "artist": "Queen",
+      "duration": 354,
+      "durationFormatted": "5:54"
+    },
+    {
+      "title": "Imagine",
+      "artist": "John Lennon",
+      "duration": 183,
+      "durationFormatted": "3:03"
+    }
+  ],
+  "mostRecentlyPlayed": [
+    {
+      "title": "Bohemian Rhapsody",
+      "artist": "Queen",
+      "duration": 354
+    }
+  ],
+  "songCountByRating": {
+    "4": 2,
+    "5": 2
+  }
+}

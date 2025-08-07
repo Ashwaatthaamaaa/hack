@@ -1,0 +1,9 @@
+help
+add "Bohemian Rhapsody" "Queen" 354
+add "Stairway to Heaven" "Led Zeppelin" 482
+show playlist
+play 1
+rate 1 5
+sort duration desc
+stats
+exit
