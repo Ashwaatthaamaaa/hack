@@ -1,0 +1,24 @@
+=== PlayWise System Snapshot ===
+Generated: 2025-08-08 19:44:31
+
+=== Library Statistics ===
+Total Songs: 5
+Total Playback History: 4
+
+=== Top 5 Longest Songs ===
+1. [5bfb6c250e9555d6] "Stairway to Heaven" by Led Zeppelin (8:02) - Rating: 5/5
+2. [ad927e0a9e26420d] "Hotel California" by Eagles (6:31) - Rating: 4/5
+3. [67b89f7be2b207c9] "Sweet Child O' Mine" by Guns N' Roses (5:56) - Rating: 3/5
+4. [5313c9a28a07f594] "Bohemian Rhapsody" by Queen (5:54) - Rating: 5/5
+5. [3243d2e7842941df] "Imagine" by John Lennon (3:03) - Rating: 4/5
+
+=== Most Recently Played (4 songs) ===
+1. [5313c9a28a07f594] "Bohemian Rhapsody" by Queen (5:54)
+2. [5313c9a28a07f594] "Bohemian Rhapsody" by Queen (5:54)
+3. [5bfb6c250e9555d6] "Stairway to Heaven" by Led Zeppelin (8:02)
+4. [5313c9a28a07f594] "Bohemian Rhapsody" by Queen (5:54)
+
+=== Song Count by Rating ===
+Rating 3: 1 songs
+Rating 4: 2 songs
+Rating 5: 2 songs
